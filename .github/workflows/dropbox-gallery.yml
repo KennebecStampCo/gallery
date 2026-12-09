@@ -1,0 +1,57 @@
+name: Dropbox Gallery Upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      dropbox_folder:
+        description: 'Full Dropbox folder path (example: /Stamp dealer/Lot #9)'
+        required: true
+        type: string
+      github_folder:
+        description: 'Gallery destination (example: Lot0009)'
+        required: true
+        type: string
+      filename_prefix:
+        description: 'Only JPG files starting with this (example: 9-)'
+        required: true
+        type: string
+      test_limit:
+        description: '4 for a small test, 0 for all matching images'
+        required: true
+        default: '4'
+        type: choice
+        options:
+          - '4'
+          - '0'
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: dropbox-gallery-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload images from Dropbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Retrieve upload script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Transfer selected JPGs and request GitHub Pages build
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_DROPBOX_FOLDER: ${{ inputs.dropbox_folder }}
+          INPUT_GITHUB_FOLDER: ${{ inputs.github_folder }}
+          INPUT_FILENAME_PREFIX: ${{ inputs.filename_prefix }}
+          INPUT_TEST_LIMIT: ${{ inputs.test_limit }}
+          INPUT_BRANCH: main
+        run: python3 scripts/dropbox_gallery_sync.py
